@@ -46,7 +46,7 @@ open /Applications/AirStats.app
 
 `Scripts/build.sh` builds both architectures, wraps them in one universal `.app` bundle, copies `Sparkle.framework` into `Contents/Frameworks`, builds the WidgetKit extension into `Contents/PlugIns`, and signs the bundle. If the keychain has an Apple Development or Developer ID certificate, that identity is used so macOS will load the desktop widget. Without one the script signs ad hoc: the menu bar app still runs, and WidgetKit ignores the extension. macOS grants a status item only to a signed bundle with `LSUIElement` set. Run the script with no argument for a debug build.
 
-Add the widget from the desktop or Notification Center: Edit Widgets, then AirStats. It shows CPU, GPU, memory, temperature, fan speed, and a graph of the last 60 minutes. The menu bar item can be turned off in Settings → Menu Bar if the widget is the only surface you want.
+Add widgets from the desktop or Notification Center: Edit Widgets, then AirStats. AirStats is the metrics widget, with the original horizontal bars for CPU, GPU, memory, thermals and fans. AirStats History draws the last 60 minutes. The menu bar item can be turned off in Settings → Menu Bar if the widgets are the only surface you want.
 
 CPU, GPU and RAM usage are appended forever under `~/Library/Application Support/AirStats/logs/`. Look them up in Settings → History, or with `AirStats --logs`.
 
