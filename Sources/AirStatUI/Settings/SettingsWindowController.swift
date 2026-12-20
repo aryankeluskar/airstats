@@ -271,6 +271,7 @@ struct SettingsRootView: View {
         case .notifications: NotificationsPane(settings: settings, engine: engine,
                                                authority: authority)
         case .shortcuts: ShortcutsPane(settings: settings)
+        case .history: HistoryPane(settings: settings, engine: engine)
         case .about: AboutPane(settings: settings, engine: engine, updater: updater)
         }
     }

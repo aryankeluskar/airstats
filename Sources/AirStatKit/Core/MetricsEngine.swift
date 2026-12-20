@@ -40,6 +40,15 @@ public final class MetricsEngine {
 
     private let settingsStore: SettingsStore
     private let dayHistoryFile: MinuteHistoryFile
+    /// Forever log of CPU, GPU and RAM. Nil only in fixture engines that never sample.
+    public let usageLog: UsageLogStore?
+    /// Called after a live snapshot is written for the WidgetKit extension.
+    public var onWidgetSnapshot: (() -> Void)?
+    /// Last hour of CPU/GPU/RAM, kept in memory so the widget chart does not
+    /// re-read the forever log on every sample.
+    private var recentUsage: [UsageLogSample] = []
+    private var lastWidgetWrite: Date?
+    private let widgetWriteQueue = DispatchQueue(label: "com.airstat.AirStats.widget-snapshot")
     /// The newest minute the day was last written at, so the hourly save is a
     /// subtraction per sample and not a timer.
     private var dayHistorySavedMinute: Int?
@@ -73,6 +82,12 @@ public final class MetricsEngine {
                                      sampleInterval: s.general.updateInterval)
         self.dayHistoryFile = MinuteHistoryFile(
             directory: settingsStore.settingsFileURL.deletingLastPathComponent())
+        do {
+            self.usageLog = try UsageLogStore(
+                directory: UsageLogStore.directory(besideSettingsFile: settingsStore.settingsFileURL))
+        } catch {
+            fatalError("AirStats cannot keep usage logs: \(error)")
+        }
     }
 
     // MARK: Lifecycle
@@ -83,6 +98,7 @@ public final class MetricsEngine {
             dayHistory = saved
             dayHistorySavedMinute = saved.newestMinute
         }
+        seedRecentUsage()
         let core = SamplingCore { [weak self] snapshot in
             self?.ingest(snapshot)
         }
@@ -105,6 +121,7 @@ public final class MetricsEngine {
         // write would not get to finish.
         dayHistoryFile.save(dayHistory)
         dayHistorySavedMinute = dayHistory.newestMinute
+        usageLog?.flush()
         observationTask?.cancel()
         observationTask = nil
         settingsApplyTask?.cancel()
@@ -342,10 +359,63 @@ public final class MetricsEngine {
         snapshot = new
         lastUpdate = new.capturedAt
         record(new)
+        persistUsage(new)
+        persistWidgetSnapshot(new)
         guard ingestCount < 2 else { return }
         ingestCount += 1
         // The pause that was waiting for rates to exist can take effect now.
         updateActivity()
+    }
+
+    /// Append CPU, GPU and RAM to the forever log. A sample with no CPU reading is
+    /// skipped rather than stored as zero: the first tick after launch has no rate.
+    private func persistUsage(_ snapshot: SystemSnapshot) {
+        guard let sample = UsageLogSample.from(snapshot) else { return }
+        usageLog?.append(sample)
+        rememberUsage(sample)
+    }
+
+    /// Fill the widget's hour from the forever log so a relaunch does not start
+    /// the chart from an empty axis.
+    private func seedRecentUsage() {
+        guard recentUsage.isEmpty, let usageLog else { return }
+        let end = Date()
+        let start = end.addingTimeInterval(-WidgetSnapshot.historyWindow)
+        do {
+            recentUsage = try usageLog.query(from: start, to: end).samples
+        } catch {
+            FileHandle.standardError.write(Data("AirStats widget history seed failed: \(error)\n".utf8))
+        }
+    }
+
+    private func rememberUsage(_ sample: UsageLogSample) {
+        recentUsage.append(sample)
+        let cutoff = sample.timestamp.addingTimeInterval(-WidgetSnapshot.historyWindow)
+        if let first = recentUsage.first, first.timestamp < cutoff {
+            recentUsage.removeAll { $0.timestamp < cutoff }
+        }
+    }
+
+    /// Keep the WidgetKit extension fed. Encoding and writing stay off the
+    /// main actor: `ingest` is on the 60 µs per-sample budget, and an atomic
+    /// JSON write measured hundreds of microseconds. Asking WidgetKit to redraw
+    /// every sample is also wasted, so the host is notified at most once every
+    /// fifteen seconds.
+    private func persistWidgetSnapshot(_ snapshot: SystemSnapshot) {
+        let directory = settingsStore.settingsFileURL.deletingLastPathComponent()
+        var payload = WidgetSnapshot.from(snapshot)
+        payload.history = WidgetSnapshot.history(from: recentUsage)
+        widgetWriteQueue.async {
+            do {
+                try WidgetSnapshotStore.write(payload, settingsDirectory: directory)
+            } catch {
+                FileHandle.standardError.write(Data("AirStats widget snapshot write failed: \(error)\n".utf8))
+            }
+        }
+        if lastWidgetWrite == nil || snapshot.capturedAt.timeIntervalSince(lastWidgetWrite!) >= 15 {
+            lastWidgetWrite = snapshot.capturedAt
+            onWidgetSnapshot?()
+        }
     }
 
     /// Fold a snapshot into history. Only series whose metric is actually available

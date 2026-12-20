@@ -310,6 +310,7 @@ public struct MenuBarSettings: Sendable, Codable, Equatable {
         MenuBarItemConfig(metric: .cpuUsage, style: .text, showsCaption: true),
         MenuBarItemConfig(metric: .cpuTemperature, style: .text, showsCaption: true),
         MenuBarItemConfig(metric: .gpuUsage, style: .text, showsCaption: true),
+        MenuBarItemConfig(metric: .fanSpeed, style: .text, showsCaption: true),
         MenuBarItemConfig(metric: .battery, style: .battery, showsCaption: false),
     ]
 
@@ -345,7 +346,7 @@ public enum PanelModule: String, Sendable, Codable, CaseIterable, Equatable, Has
         case .network: return "Network"
         case .disk: return "Disk"
         case .battery: return "Battery"
-        case .thermal: return "Temperature"
+        case .thermal: return "Thermals"
         case .processes: return "Top Processes"
         case .system: return "System"
         }
@@ -1067,6 +1068,17 @@ public struct Settings: Sendable, Codable, Equatable {
         }
         // System info is cheap, static, and needed for the about/uptime readouts.
         sources.insert(.system)
+        // The forever usage log records CPU, GPU and RAM on every tick, including
+        // when none of those readouts is on screen. Leaving a collector off would
+        // write a gap the log can never fill in later.
+        sources.insert(.cpu)
+        sources.insert(.gpu)
+        sources.insert(.memory)
+        // The WidgetKit snapshot is written on every ingest and always includes
+        // fans, temperatures and battery. Those collectors have to stay live even
+        // when the menu bar is showing only CPU.
+        sources.insert(.thermal)
+        sources.insert(.power)
         return sources
     }
 

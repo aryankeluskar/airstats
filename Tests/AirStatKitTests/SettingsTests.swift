@@ -188,7 +188,10 @@ struct RequiredSourceTests {
         settings.menuBar.items = [MenuBarItemConfig(metric: .cpuUsage)]
         let sources = settings.requiredSources(panelVisible: false, desktopWidgetVisible: false)
         #expect(sources.contains(.cpu))
-        #expect(!sources.contains(.power))     // nothing on screen needs the battery
+        #expect(sources.contains(.gpu))        // forever usage log
+        #expect(sources.contains(.memory))     // forever usage log
+        #expect(sources.contains(.thermal))    // WidgetKit snapshot fans and temps
+        #expect(sources.contains(.power))      // WidgetKit snapshot battery
         #expect(!sources.contains(.processes)) // the expensive one stays off
     }
 

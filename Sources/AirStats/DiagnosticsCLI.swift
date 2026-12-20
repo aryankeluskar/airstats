@@ -20,6 +20,9 @@ enum DiagnosticsCLI {
         case "--render":
             RenderCLI.run(Array(arguments.dropFirst()))
             return true
+        case "--logs":
+            LogsCLI.run(Array(arguments.dropFirst()))
+            return true
         case "--help", "-h":
             print(usage)
             return true
@@ -34,6 +37,7 @@ enum DiagnosticsCLI {
       AirStats                                launch the menu bar app
       AirStats --probe [collectors…] [flags]  sample collectors and print results
       AirStats --render [surfaces…] [flags]   render UI surfaces to PNG (no screen needed)
+      AirStats --logs [flags]                 look up forever CPU/GPU/RAM usage logs
 
     Probe collectors:
       \(CollectorID.allCases.map(\.rawValue).joined(separator: ", "))

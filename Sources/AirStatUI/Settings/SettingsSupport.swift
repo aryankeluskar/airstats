@@ -19,7 +19,7 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     // are the two surfaces it applies to.
     case general
     case menuBar, desktopWidget, notifications
-    case appearance, shortcuts
+    case appearance, shortcuts, history
     case about
 
     public var id: String { rawValue }
@@ -32,6 +32,7 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .desktopWidget: return "Desktop Widget"
         case .notifications: return "Notifications"
         case .shortcuts: return "Shortcuts"
+        case .history: return "History"
         case .about: return "About"
         }
     }
@@ -42,7 +43,7 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     /// thing while General and About are not.
     var startsGroup: Bool {
         switch self {
-        case .menuBar, .appearance, .about: return true
+        case .menuBar, .appearance, .history, .about: return true
         default: return false
         }
     }
@@ -55,6 +56,7 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .desktopWidget: return "macwindow.on.rectangle"
         case .notifications: return "bell.badge"
         case .shortcuts: return "keyboard"
+        case .history: return "clock.arrow.circlepath"
         case .about: return "info.circle"
         }
     }
@@ -69,6 +71,7 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .desktopWidget: return [.desktopWidget]
         case .notifications: return [.notifications]
         case .shortcuts: return [.shortcuts]
+        case .history: return []
         case .about: return []
         }
     }
